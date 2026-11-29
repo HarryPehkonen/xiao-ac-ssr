@@ -12,9 +12,9 @@ J3 (cord in)  at (7.06, 14.73)  ->  left end wall hole, centred on the terminal'
 J4 (load out) at (22.11, 28.36) ->  wire runs to the channel along the y=45 wall, then out the
                                     right end wall. That is the "route the load cord internally
                                     to the far end, one hole at each end" answer.
-J1/J2 sockets at x 130.00 and 145.24, y 13.00, 7 pins on 2.54 mm -> the pin rows run y 13 ->
+J1/J2 sockets at x 130.00 and 145.24, y 13.00, 7 pins on 2.54 mm -> the pin rows span y 13 ->
                                     28.24, so the module's pin-1 (USB-C) end faces the y=0 wall.
-                                    The USB-C opening goes there, in the back wall.
+                                    No opening for it: the board is programmed out of the case.
 H1..H4 at (5,5), (145,5), (5,40), (145,40), 3.2 mm non-plated -> four pillars, and the same four
                                     holes carry the lid: one screw set passes through the lid,
                                     through the board, into the pillar.
@@ -110,14 +110,10 @@ def tie_arch(x, y, z_floor, along_x=True):
 base += tie_arch(WALL + 12.0, channel_y, FLOOR_T)          # inside the right hole
 base += tie_arch(WALL + 14.0, ly, FLOOR_T, along_x=False)  # inside the left hole
 
-# ── back wall: the USB-C opening, at the module's pin-1 end ──────────────────
-# The port sits on the module's end face, its centre about 2.2 mm above the PCB and on the
-# module's width centreline (midway between the socket rows at x 130.00 and 145.24).
-usb_cx = WALL + (130.00 + 145.24) / 2      # 137.62 in board coordinates
-usb_z = Z_BOARD + BOARD_T + 2.2            # the receptacle's axis
-usb_w, usb_h = 12.0, 4.5
-base -= Pos(usb_cx, 0.0, usb_z) * Box(usb_w, 4 * WALL * 2, usb_h,
-                                     align=(Align.CENTER, Align.CENTER, Align.CENTER))
+# ── the back wall is left closed on purpose ─────────────────────────────────
+# The board is programmed outside the case, so there is no USB-C opening. Nothing else needs to
+# reach through a wall: the cords are connected to J3/J4 before the lid goes on, and the four
+# screws are shared with the lid, so taking the lid off frees the board.
 
 # ── vents: intakes in the floor under Q1, so the lid's slots have a chimney ──
 for i in range(4):
@@ -183,8 +179,7 @@ for i in range(4):
                                                         align=(Align.CENTER, Align.CENTER,
                                                                Align.CENTER))
 
-# USB-C relief in the lid, so a plug can enter at the wall: not needed, the wall opening is
-# on the port's axis and the plug passes over the pillar top.
+# No relief for the USB-C in the lid either: the board is programmed outside the case.
 
 try:
     lid = chamfer(lid.edges().filter_by(Axis.Z), CHAMFER)

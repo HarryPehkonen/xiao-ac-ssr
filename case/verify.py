@@ -70,7 +70,16 @@ check(len(found) == 2, "one cord hole at each end")
 for side, (x, y, z) in found.items():
     print(f"        {side:5s} at x={x:6.2f} y={y:6.2f} z={z:6.2f}")
 
-print("\n5. the cavity is tall enough for the tallest part")
+print("\n5. the walls are closed where they should be (no stray cut)")
+# the back wall (y=0) and the front wall are solid in this design: only the two end walls carry
+# cord holes. A slab through each should be all material.
+for side, y in (("back (y=0)", C.WALL / 2), ("front (y=max)", C.OUTER_H - C.WALL / 2)):
+    slab = Box(40.0, C.WALL / 2, 20.0, align=(Align.CENTER, Align.CENTER, Align.CENTER))
+    p = Pos(C.OUTER_W / 2, y, C.Z_BOARD) * slab
+    frac = (C.base & p).volume / p.volume
+    check(frac > 0.98, f"{side} wall is solid", f"{frac*100:.1f} % material")
+
+print("\n6. the cavity is tall enough for the tallest part")
 need = C.FLOOR_T + C.STANDOFF + C.BOARD_T + C.TALLEST + C.AIR_ABOVE
 check(C.Z_LID >= need, "cavity height", f"lid underside {C.Z_LID:.1f} vs need {need:.1f}")
 

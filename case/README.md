@@ -35,15 +35,16 @@ Decisions that came from answers rather than from the board:
   cord and the arch. That takes a pull without extra hardware.
 - **Vents in the lid, intakes in the floor**, aligned over Q1's end: 3–5 W in a closed box needs
   a chimney, and DESIGN.md says the board needs no heatsink in open air.
-- **The USB-C opening is in the back wall**, on the port's axis: 2.2 mm above the PCB, centred
-  between the socket rows at x 130.00 and 145.24. The socket rows span y 13 → 28.24, so the
-  module's pin-1 end — the USB-C end — faces the y=0 wall.
+- **No USB-C opening.** The board is programmed outside the case. Nothing else needs to reach
+  through a wall — the cords are wired to J3/J4 before the lid goes on, and since the four
+  screws are shared with the lid, taking the lid off frees the board for reflashing.
 
-## Two things to check against the real board
+## One thing to check against the real board
 
-1. Which edge the module's USB-C faces. The model says y=0, derived from the socket placement
-   and the repo's note that pin 1 is the USB-C end.
-2. The mains cord's outside diameter. The model uses Ø 8 mm.
+- The mains cord's outside diameter. The model uses Ø 8 mm.
+
+The module's pin-1 end faces the y=0 wall (derived from the socket placement and the repo's note
+that pin 1 is the USB-C end), which no longer matters to the case: there is no opening for it.
 
 ## Clearances
 
