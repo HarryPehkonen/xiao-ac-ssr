@@ -83,7 +83,7 @@ print("\n6. the cavity is tall enough for the tallest part")
 need = C.FLOOR_T + C.STANDOFF + C.BOARD_T + C.TALLEST + C.AIR_ABOVE
 check(C.Z_LID >= need, "cavity height", f"lid underside {C.Z_LID:.1f} vs need {need:.1f}")
 
-print("\n6. both parts are single valid solids")
+print("\n7. both parts are single valid solids")
 for name, part in (("base", C.base), ("lid", C.lid)):
     check(len(part.solids()) == 1 and part.is_valid, f"{name} is one valid solid",
           f"{part.volume/1000:.1f} cm3")
