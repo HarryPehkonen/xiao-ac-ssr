@@ -40,9 +40,15 @@ def draw(ax, part, title, elev, azim, tol=0.4, alpha=0.92):
     cols[:, 3] = alpha
     face.set_facecolor(cols)
     ax.add_collection3d(face)
-    b = part.bounding_box().size
-    ax.set_xlim(-5, b.X + 5); ax.set_ylim(-5, b.Y + 5); ax.set_zlim(-5, b.Z + 5)
-    ax.set_box_aspect((b.X, b.Y, max(b.Z, 12)))
+    # limit on the part's real bounding box, not its size: the plate bosses hang below z=0, and
+    # setting the floor of the axis at -5 clipped and shifted them
+    bb = part.bounding_box()
+    mn, mx = bb.min, bb.max
+    pad = 3.0
+    ax.set_xlim(mn.X - pad, mx.X + pad)
+    ax.set_ylim(mn.Y - pad, mx.Y + pad)
+    ax.set_zlim(mn.Z - pad, mx.Z + pad)
+    ax.set_box_aspect((mx.X - mn.X, mx.Y - mn.Y, max(mx.Z - mn.Z, 12)))
     ax.set_title(title, fontsize=10)
     ax.set_xlabel("x (board mm)", fontsize=7)
     ax.set_ylabel("y (board mm)", fontsize=7)
@@ -51,15 +57,16 @@ def draw(ax, part, title, elev, azim, tol=0.4, alpha=0.92):
     ax.view_init(elev=elev, azim=azim)
 
 
-fig = plt.figure(figsize=(15, 5.4))
-ax1 = fig.add_subplot(131, projection="3d")
-draw(ax1, C.base, f"base — {C.OUTER_W:.0f} x {C.OUTER_H:.0f} x {C.HEIGHT:.0f} mm\n"
-                  f"(inner {C.INNER_W:.0f} x {C.INNER_H:.0f}, standoff {C.STANDOFF:.0f} mm)",
-     22, -58)
-ax2 = fig.add_subplot(132, projection="3d")
-draw(ax2, C.base + C.lid, "base + lid, on", 22, -58)
-ax3 = fig.add_subplot(133, projection="3d")
-draw(ax3, C.base + C.lid, "from the cord end", 8, -2)
+fig = plt.figure(figsize=(20, 5.4))
+ax1 = fig.add_subplot(141, projection="3d")
+draw(ax1, C.base, f"base, open side up\n{C.OUTER_W:.0f} x {C.OUTER_H:.0f} x {C.HEIGHT:.0f} mm,\n"
+                  f"cavity {C.Z_LID - C.FLOOR_T:.0f} mm", 22, -58)
+ax2 = fig.add_subplot(142, projection="3d")
+draw(ax2, C.base, "base from BELOW\nthe four plate bosses\nand Q1's slot", -28, -62)
+ax3 = fig.add_subplot(143, projection="3d")
+draw(ax3, C.base + C.lid, "base + lid", 22, -58)
+ax4 = fig.add_subplot(144, projection="3d")
+draw(ax4, C.base + C.lid, "from the cord end\nthe gland pad", 8, -2)
 fig.tight_layout()
 fig.savefig("out/case.png", dpi=130)
 print("wrote out/case.png")
