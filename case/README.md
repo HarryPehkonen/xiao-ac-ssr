@@ -8,7 +8,7 @@ coordinates. Nothing here is transcribed by hand: the pillar positions are the m
 
 ```bash
 ~/.venvs/cad/bin/python case.py     # 5 s: writes out/case_base.{step,stl}, out/case_lid.{step,stl}
-~/.venvs/cad/bin/python render.py   # a three-view PNG, to look at without a slicer
+~/.venvs/cad/bin/python render.py   # a four-panel PNG, to look at without a slicer
 ~/.venvs/cad/bin/python verify.py   # checks the features against the board; exit 1 on failure
 ```
 
