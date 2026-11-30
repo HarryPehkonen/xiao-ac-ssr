@@ -171,14 +171,21 @@ base += Pos(q1x, q1y, FLOOR_T) * collar
 
 # chamfer the base: the four outer corners first (filter_by(Axis.Z) also catches the cord
 # holes and the USB-C opening, and a 1 mm chamfer on those rims collides with the corner ones)
-try:
-    verticals = base.edges().filter_by(Axis.Z)
-    corners = [e for e in verticals
-               if min(e.center().X, OUTER_W - e.center().X) < 0.1
-               and min(e.center().Y, OUTER_H - e.center().Y) < 0.1]
-    base = chamfer(corners, CHAMFER)
-except Exception as e:
-    print("  base corner chamfer skipped:", e)
+# chamfer the base: the four outer corners, one edge at a time. A blanket selection is
+# all-or-nothing, and with the gland pads and the plate bosses in place it now fails outright and
+# loses every chamfer -- so each corner is tried on its own and the count that took is printed.
+verticals = base.edges().filter_by(Axis.Z)
+corners = [e for e in verticals
+           if min(e.center().X, OUTER_W - e.center().X) < 0.1
+           and min(e.center().Y, OUTER_H - e.center().Y) < 0.1]
+done_corners = 0
+for e in corners:
+    try:
+        base = chamfer([e], CHAMFER)
+        done_corners += 1
+    except Exception:
+        pass
+print(f"  base corner chamfers applied: {done_corners} of {len(corners)}")
 # then the cord holes: their rims are circles, but a blanket selection catches the pillars'
 # rims and the pilot rims too, and one bad edge fails the whole call. So try them one at a
 # time and keep whatever succeeds.
