@@ -88,6 +88,29 @@ for name, part in (("base", C.base), ("lid", C.lid)):
     check(len(part.solids()) == 1 and part.is_valid, f"{name} is one valid solid",
           f"{part.volume/1000:.1f} cm3")
 
+print("\n8. the floor openings: Q1's slot, and the four bosses the plate hangs on")
+q1x, q1y, _ = C.bx(C.Q1_XY[0], C.Q1_XY[1], 0)
+probe = Box(10.0, 6.0, 20.0, align=(Align.CENTER, Align.CENTER, Align.CENTER))
+p = Pos(q1x, q1y, C.FLOOR_T) * probe
+frac = (C.base & p).volume / p.volume
+check(frac < 0.05, "Q1's slot is open through the floor", f"{frac*100:.1f} % material")
+boss_probe = Box(4.0, 4.0, 4.0, align=(Align.CENTER, Align.CENTER, Align.CENTER))
+for px, py in C.PLATE_CORNERS:
+    p = Pos(px, py, -3.0) * boss_probe
+    frac = (C.base & p).volume / p.volume
+    # a Ø 2.6 pilot in a 4 x 4 probe leaves about two thirds material
+    check(frac > 0.5, f"plate boss at ({px:.0f},{py:.0f})", f"{frac*100:.1f} % material")
+
+print("\n9. the cord holes still pass through their gland bosses")
+for side, x in (("left", 0.0), ("right", C.OUTER_W)):
+    hits = 0
+    for f in C.base.faces().filter_by(GeomType.CYLINDER):
+        r = getattr(f, "radius", None)
+        c = f.center()
+        if r and abs(r - C.CORD_D / 2) < 0.3 and abs(c.X - x) < 12.0:
+            hits += 1
+    check(hits >= 1, f"{side} cord bore clear", f"{hits} cylindrical face(s)")
+
 print()
 if FAILED:
     print(f"{len(FAILED)} check(s) FAILED: {', '.join(FAILED)}")

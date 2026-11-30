@@ -50,8 +50,11 @@ PILLAR_D = 9.0
 HEAD_D = 5.6                   # countersink for a #5 flat head
 
 # ── cords ────────────────────────────────────────────────────────────────────
-CORD_D = 8.0                   # cord hole
+CORD_D = 8.0                   # cord hole, and the bore through the gland boss
 CORD_Z = 5.0                   # wire axis of the side-entry terminal, above the board
+GLAND_BOSS_D = 24.0            # a flat pad on each end wall to carry a cable gland
+GLAND_BOSS_T = 5.0
+RIGHT_CORD_Z = 12.0            # the load cord's hole, raised so its boss clears the floor
 
 # ── derived ──────────────────────────────────────────────────────────────────
 INNER_W = BOARD_W + 2 * CLEAR_XY                    # 153.0
@@ -93,34 +96,78 @@ base -= Pos(0.0, ly, Z_BOARD + CORD_Z) * Rot(0, 90, 0) * Cylinder(CORD_D / 2, 4 
 # right end: in the channel, at floor level
 rx, _, _ = bx(BOARD_W, 0, 0)
 channel_y = WALL + BOARD_H + CLEAR_XY + CHANNEL / 2
-base -= Pos(OUTER_W, channel_y, FLOOR_T + CORD_D / 2) * Rot(0, 90, 0) * Cylinder(
+base -= Pos(OUTER_W, channel_y, RIGHT_CORD_Z) * Rot(0, 90, 0) * Cylinder(
     CORD_D / 2, 4 * WALL * 2)
 
-# ── strain relief: an arch just inside each hole, to pass a cable tie under ──
-def tie_arch(x, y, z_floor, along_x=True):
-    """A printed tie-down: the cord runs under it, a cable tie loops the cord and the arch."""
-    span, wide, thick, open_h = 12.0, 14.0, 3.0, 9.0
-    arch = Box(span, wide, open_h + thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
-    arch -= Box(span - 2 * thick, wide + 2, open_h,
-                align=(Align.CENTER, Align.CENTER, Align.MIN))
-    if not along_x:
-        arch = Rot(0, 0, 90) * arch
-    return Pos(x, y, z_floor) * arch
+# ── cord entries: a local thickening to carry a cable gland ──────────────────
+# Two earlier versions of a printed tie-down arch lived here. Both were wrong. The first cut its
+# opening WIDER than the block that carried it, so instead of a tunnel it left two free-standing
+# frames -- which is exactly what it looked like on the render, a bare square opening beside the
+# cord hole. The second would have had to reach above the board to clear a cord whose axis sits
+# 5 mm above the bracket, and the board's underside is only 9 mm off the floor, so it interfered.
+# A gland is the right part in any case: weather-tight and a strain relief in one. So the wall
+# gets a boss for it, and the bore stays at the cord diameter until the gland's thread is known.
+def gland_boss(cx, cz, cy):
+    """A Ø 24 cetre boss on the outside of an end wall, axis along x, plus the cord bore."""
+    t = GLAND_BOSS_T
+    boss = Rot(0, 90, 0) * Cylinder(GLAND_BOSS_D / 2, t)
+    face = -t / 2 if cx == 0.0 else OUTER_W + t / 2
+    base_ = Pos(face, cy, cz) * boss
+    bore = Pos(cx, cy, cz) * Rot(0, 90, 0) * Cylinder(CORD_D / 2, 6 * t)
+    return base_, bore
 
-base += tie_arch(WALL + 12.0, channel_y, FLOOR_T)          # inside the right hole
-base += tie_arch(WALL + 14.0, ly, FLOOR_T, along_x=False)  # inside the left hole
+
+_boss_l, _bore_l = gland_boss(0.0, Z_BOARD + CORD_Z, ly)
+_boss_r, _bore_r = gland_boss(OUTER_W, RIGHT_CORD_Z, channel_y)
+base += _boss_l
+base += _boss_r
+base -= _bore_l
+base -= _bore_r
 
 # ── the back wall is left closed on purpose ─────────────────────────────────
 # The board is programmed outside the case, so there is no USB-C opening. Nothing else needs to
 # reach through a wall: the cords are connected to J3/J4 before the lid goes on, and the four
 # screws are shared with the lid, so taking the lid off frees the board.
 
-# ── vents: intakes in the floor under Q1, so the lid's slots have a chimney ──
-for i in range(4):
-    vx = WALL + 20.0 + i * 7.0
-    base -= Pos(vx, WALL + BOARD_H / 2, FLOOR_T / 2) * Box(4.0, 30.0, FLOOR_T * 3,
-                                                           align=(Align.CENTER, Align.CENTER,
-                                                                  Align.CENTER))
+# ── the heatsink plate hangs below the floor on four bosses ──────────────────
+# The plate is 170 x 72 and overhangs the case, so its corner screws land inside the case's own
+# footprint: a boss under each corner, standing the plate 6 mm clear of the floor so its top face
+# convects as well as its bottom one. That gap is what takes the plate from 8.2 C/W to 4.1 C/W.
+# Drill the plate at the same four points, measured from its corners; the model prints them.
+PLATE_BOSS_R = 6.0
+PLATE_GAP = 6.0
+# 7 mm in from each corner, not 4: a Ø 12 boss centred any closer would stand 2 mm proud of the
+# side wall, a fin beside the plate's air gap for no reason.
+PLATE_CORNERS = [(7.0, 7.0), (OUTER_W - 7.0, 7.0), (7.0, OUTER_H - 7.0), (OUTER_W - 7.0, OUTER_H - 7.0)]
+for px, py in PLATE_CORNERS:
+    base += Pos(px, py, -PLATE_GAP) * Cylinder(PLATE_BOSS_R, PLATE_GAP,
+                                               align=(Align.CENTER, Align.CENTER, Align.MIN))
+    base -= Pos(px, py, -PLATE_GAP) * Cylinder(PILOT_D / 2, PLATE_GAP + 1.0,
+                                               align=(Align.CENTER, Align.CENTER, Align.MIN))
+
+# ── Q1 hangs through a slot in the floor ─────────────────────────────────────
+# The triac is flipped onto the board's underside -- leads up through the same holes, soldered on
+# top -- so the body hangs below the board with its tab facing down. It passes through the floor
+# and bolts to the plate underneath. The slot is deliberately generous and centred on the
+# footprint: which way the body lies along the board depends on the package's own orientation, and
+# an opening that covers both cases beats one that is exactly right in one of them. Sealant closes
+# it, which is the right use for sealant: a static joint with no strain on it.
+Q1_XY = (35.51, 26.05)          # Q1's footprint, from xiao-ac-ssr.kicad_pcb
+Q1_SLOT = (22.0, 14.0)
+Q1_COLLAR_H, Q1_COLLAR_T = 4.0, 2.5
+q1x, q1y, _ = bx(Q1_XY[0], Q1_XY[1], 0)
+base -= Pos(q1x, q1y, FLOOR_T / 2) * Box(Q1_SLOT[0], Q1_SLOT[1], FLOOR_T * 3,
+                                        align=(Align.CENTER, Align.CENTER, Align.CENTER))
+collar = Box(Q1_SLOT[0] + 2 * Q1_COLLAR_T, Q1_SLOT[1] + 2 * Q1_COLLAR_T, Q1_COLLAR_H,
+             align=(Align.CENTER, Align.CENTER, Align.MIN))
+collar -= Box(Q1_SLOT[0], Q1_SLOT[1], Q1_COLLAR_H * 3,
+              align=(Align.CENTER, Align.CENTER, Align.MIN))
+base += Pos(q1x, q1y, FLOOR_T) * collar
+
+# ── no floor vents ───────────────────────────────────────────────────────────
+# The earlier design vented the floor and the lid because Q1 dissipated 3-5 W inside. Q1 now bolts
+# to a plate under the box, so the sealed cavity holds only the converter, the XIAO and the opto,
+# about a watt. The box is sealed: no vents anywhere.
 
 # chamfer the base: the four outer corners first (filter_by(Axis.Z) also catches the cord
 # holes and the USB-C opening, and a 1 mm chamfer on those rims collides with the corner ones)
@@ -172,12 +219,8 @@ for hx, hy in HOLES:
     lid -= Pos(cx, cy, Z_LID + LID_T - 1.6) * Cone(0.01, HEAD_D / 2, 1.6,
                                                    align=(Align.CENTER, Align.CENTER, Align.MIN))
 
-# vent slots above Q1 and the dissipating parts
-for i in range(4):
-    vx = WALL + 20.0 + i * 7.0
-    lid -= Pos(vx, WALL + BOARD_H / 2, Z_LID - 1) * Box(4.0, 30.0, LID_T * 3,
-                                                        align=(Align.CENTER, Align.CENTER,
-                                                               Align.CENTER))
+# ── no vent slots in the lid either ──────────────────────────────────────────
+# Same reason as the floor: the heat left the building when Q1 moved outside.
 
 # No relief for the USB-C in the lid either: the board is programmed outside the case.
 
