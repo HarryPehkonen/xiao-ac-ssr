@@ -108,11 +108,15 @@ base -= Pos(OUTER_W, channel_y, RIGHT_CORD_Z) * Rot(0, 90, 0) * Cylinder(
 # A gland is the right part in any case: weather-tight and a strain relief in one. So the wall
 # gets a boss for it, and the bore stays at the cord diameter until the gland's thread is known.
 def gland_boss(cx, cz, cy):
-    """A Ø 24 cetre boss on the outside of an end wall, axis along x, plus the cord bore."""
+    """A Ø 24 pad on the outside of an end wall, axis along x, plus the cord bore."""
     t = GLAND_BOSS_T
     boss = Rot(0, 90, 0) * Cylinder(GLAND_BOSS_D / 2, t)
     face = -t / 2 if cx == 0.0 else OUTER_W + t / 2
-    base_ = Pos(face, cy, cz) * boss
+    # trim the pad to the case's own footprint: centred on the channel line, a Ø 24 disc would
+    # otherwise stick 4 mm out of the side wall like a fin
+    clip = Pos(face, 0.0, cz) * Box(2 * t, OUTER_H, 200.0,
+                                   align=(Align.CENTER, Align.MIN, Align.CENTER))
+    base_ = (Pos(face, cy, cz) * boss) & clip
     bore = Pos(cx, cy, cz) * Rot(0, 90, 0) * Cylinder(CORD_D / 2, 6 * t)
     return base_, bore
 
