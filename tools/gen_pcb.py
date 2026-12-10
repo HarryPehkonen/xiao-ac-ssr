@@ -292,6 +292,62 @@ def draw_xiao_envelope(board):
 EDGE = [(0, 0), (BOARD_W, 0), (BOARD_W, BOARD_H), (0, BOARD_H), (0, 0)]
 
 
+# ------------------------------------------------------- silkscreen labels --
+# The board has to say which terminal is which, in words.  The two screw blocks
+# are the same part, and a two-wire mains appliance with no earth is exactly
+# the case where getting them the wrong way round is silent: swap L and N and
+# the triac ends up breaking the neutral, so the load sits live with the switch
+# "off".  So each pole is lettered at its own pad, each block is named, and the
+# legend says what the letters mean and which conductor is actually switched
+# (neutral is a straight-through connection here: only L is broken).
+#
+# The letters sit ~1.2 mm below each block's body, in the gap between the block
+# and the part below it, so the block never covers its own marker.  check_board
+# asserts two things DRC cannot see: every letter is nearest the pad on the net
+# it claims, and every string below is on the board where this table says.
+SILK_H = 1.0                  # mm, text height -- KiCad's usual silk size
+SILK_H_NAME = 1.2             # mm, the two terminal names
+SILK_STROKE = 0.15            # mm, stroke width
+SILK = [
+    # (text, x, y, height, left-justified)
+    ("MAINS IN",        11.30,  6.30, SILK_H_NAME, False),
+    ("L",                7.06, 21.35, SILK_H,      False),   # J3.1 = L_IN
+    ("N",               12.14, 21.35, SILK_H,      False),   # J3.2 = N_AC
+    ("LOAD OUT",        24.66, 37.60, SILK_H_NAME, False),
+    ("L",               22.11, 35.00, SILK_H,      False),   # J4.1 = LOAD_L
+    ("N",               27.20, 35.00, SILK_H,      False),   # J4.2 = N_AC
+    ("L = HOT (LINE)",  32.00, 37.40, SILK_H,      True),
+    ("N = NEUTRAL",     32.00, 39.40, SILK_H,      True),
+    ("N PASSES THROUGH", 32.00, 41.40, SILK_H,     True),
+]
+# Which net each pole letter claims.  The check is by *proximity to the pad's
+# net*, because "the word L exists somewhere on the board" is not the property
+# that matters -- a swapped pair passes that and is the dangerous state.
+SILK_POLES = {"J3": {"L": "L_IN", "N": "N_AC"},
+              "J4": {"L": "LOAD_L", "N": "N_AC"}}
+SILK_REQUIRED = [s for s, *_ in SILK]
+
+
+def draw_silk(board):
+    """Write the wiring labels as board text.
+
+    Board text, not footprint text: which terminal is the mains inlet is a
+    property of the board's function, not of the screw block, and the same
+    block appears twice.
+    """
+    for text, x, y, h, left in SILK:
+        t = pcbnew.PCB_TEXT(board)
+        t.SetText(text)
+        t.SetLayer(pcbnew.F_SilkS)
+        t.SetTextSize(pcbnew.VECTOR2I(MM(h), MM(h)))
+        t.SetTextThickness(MM(SILK_STROKE))
+        t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_LEFT if left
+                          else pcbnew.GR_TEXT_H_ALIGN_CENTER)
+        t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
+        t.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        board.Add(t)
+
+
 def schematic_nets():
     """{net: [(ref, pad)]} straight from the verified schematic."""
     with tempfile.TemporaryDirectory() as td:
@@ -401,6 +457,10 @@ def build():
 
     # --- the XIAO's keepout, drawn on the courtyard layer -------------------
     draw_xiao_envelope(board)
+
+    # --- the wiring labels: which terminal is mains in, which is load out,
+    # --- and which pole of each is hot -------------------------------------
+    draw_silk(board)
 
     if "--no-route" not in sys.argv:
         import route as router

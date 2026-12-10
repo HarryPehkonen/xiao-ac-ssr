@@ -32,6 +32,52 @@ schematic about connectivity.
   whose pins carry the module's names, and `tools/check_netlist.py` asserts
   they reach the netlist — so `J1.2 = D1/GPIO3 = GATE_DRV` is in the artifact,
   not in a comment. See "The socket symbol" below.
+- **The board says which terminal is which, in words.** `MAINS IN` over J3,
+  `LOAD OUT` under J4, `L` and `N` at each terminal's own pad, and a three-line
+  legend saying which conductor is switched. `tools/check_board.py` asserts both
+  the wording and the placement — see "What the silkscreen says" below.
+
+## What the silkscreen says
+
+Nine board texts, all on F.Silkscreen, from one table (`gen_pcb.SILK`):
+
+| Text | Where | Why |
+|---|---|---|
+| `MAINS IN` | above `J3` | the cord end |
+| `L` / `N` | under `J3.1` / `J3.2` | pole identity at the pad |
+| `LOAD OUT` | below `J4` | the load end |
+| `L` / `N` | under `J4.1` / `J4.2` | pole identity at the pad |
+| `L = HOT (LINE)` | legend | what the letters mean |
+| `N = NEUTRAL` | legend | what the letters mean |
+| `N PASSES THROUGH` | legend | **only L is switched** |
+
+The last line is the one that carries weight. This is a **single-pole** switch in
+the line conductor: `N_AC` runs from `J3.2` straight to `J4.2` and is never
+broken. Wire the two blocks the other way round and the triac ends up switching
+neutral — the load then sits at line potential while the board believes it is
+off, which is the classic way a two-wire appliance kills somebody. The blocks
+are identical parts and the board is symmetric enough to invite the mistake, so
+the labels are not decoration; they are the only thing distinguishing the two
+ends at assembly time.
+
+Two assertions in `check_board.py`, because DRC sees silkscreen as geometry
+only — it will object to silk over a pad and say nothing about a board that
+letters the hot terminal N:
+
+1. **every string in the table is on the board where the table puts it** —
+   deleting or moving a label is a gate failure, not a cosmetic edit. (This is
+   also the one thing `check_regen.py` cannot see: it compares placement and
+   copper, not text.)
+2. **each pole letter is the nearest silk text to a pad on the net it claims** —
+   an existence check passes a swapped pair; a proximity check does not. The
+   limit is 8 mm, so a letter dragged away from its pad also fails.
+
+`tools/tests/test_board_gate.py` breaks all of it: a swapped `L`/`N` pair, a
+deleted terminal name, and a letter moved off its pad. The letters sit 0.6 mm
+below each block's pin-1 triangle and 1.2 mm below its body outline (measured on
+the ink: the `L` glyph's top edge is at y = 20.73 and 34.38 mm against triangles
+ending at 20.12 and 33.75), and DRC reports no silk violation.
+
 
 ## The XIAO socket (the defect this board inherited)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gate's teeth: twenty-five ways to break this board's rules, each of which
+"""The gate's teeth: twenty-nine ways to break this board's rules, each of which
 `check_board.py` must report.
 
 `check_board.py` gates what DRC has no rule for -- every footprint id names its
@@ -44,7 +44,8 @@ def board():
 
 def _failures(board):
     """Every rule check_board.py asserts on a loaded board."""
-    return check_board.geometry(board) + check_board.xiao_socket(board)
+    return (check_board.geometry(board) + check_board.xiao_socket(board)
+            + check_board.silk_labels(board))
 
 
 def _fp(board, ref):
@@ -327,6 +328,52 @@ def test_a_socket_pad_on_the_wrong_net_fails(board):
     failures = _failures(board)
     _says(failures, "J2.1", "the intent for this pin is")
     _says(failures, "J2.2", "the intent for this pin is")
+
+
+# ------------------------------------------------------ the wiring labels --
+# The silkscreen says which terminal is mains in, which is the load, and which
+# pole of each is hot.  DRC sees silk as geometry only, and check_regen.py
+# compares placement and copper and not text, so a swapped pair or a deleted
+# label would otherwise ship silently -- and a swapped pair is the dangerous
+# state: the switch ends up in the neutral and the load sits live.
+def _silk_texts(board, text):
+    return [d for d in board.GetDrawings()
+            if d.GetLayer() == pcbnew.F_SilkS and d.GetClass() == "PCB_TEXT"
+            and d.GetText().strip().upper() == text.upper()]
+
+
+def test_the_labels_are_on_the_board_where_the_table_says(board):
+    """The honest board carries every string gen_pcb.SILK lists."""
+    for text, _x, _y, _h, _left in gen_pcb.SILK:
+        assert _silk_texts(board, text), f"'{text}' is not on the silkscreen"
+
+
+def test_a_swapped_hot_and_neutral_label_fails(board):
+    """The failure that matters: the letters exchanged between the two pads."""
+    inlet = [t for t in _silk_texts(board, "L") + _silk_texts(board, "N")
+             if pcbnew.ToMM(t.GetPosition().y) < 30.0]
+    assert len(inlet) == 2, "expected the J3 pair under 30 mm"
+    a, z = inlet
+    pa, pz = a.GetPosition(), z.GetPosition()
+    a.SetPosition(pz)
+    z.SetPosition(pa)
+    failures = _failures(board)
+    _says(failures, "J3", "expected 'L'")
+    _says(failures, "J3", "expected 'N'")
+
+
+def test_a_deleted_terminal_name_fails(board):
+    """A label removed is a board that no longer says which block is which."""
+    _silk_texts(board, "LOAD OUT")[0].SetText("LOAD")
+    _mentions(_failures(board), "'LOAD OUT' is missing")
+
+
+def test_a_label_moved_off_its_pad_fails(board):
+    """Moved far enough and the letter stops marking anything."""
+    t = [t for t in _silk_texts(board, "L")
+         if pcbnew.ToMM(t.GetPosition().y) < 30.0][0]
+    t.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(40.0), pcbnew.FromMM(40.0)))
+    _says(_failures(board), "J3", "nearest silkscreen text")
 
 
 # ------------------------------------------------- the rule the router obeys --

@@ -66,6 +66,12 @@ coplanar. A crimped/trimmed variant (digit 13 ≠ 1) is a different lead geometr
 A2/A3 together verify the design rule *switch the hot, keep the neutral continuous* — the most
 safety-relevant property of an inline switch, and a 10-second check.
 
+**Wire it by the silkscreen, not by position.** `J3` is `MAINS IN` and `J4` is `LOAD OUT`, and each
+block has `L` / `N` printed under its own screw — check by eye before the first A2/A3 measurement,
+because the two blocks are identical parts and the two ends are wired the same way round. Getting
+them swapped leaves the triac in the neutral: A3 then reads closed with the SSR off, and the load is
+live while the board says it is not. The legend under `J4` states it in words: `N PASSES THROUGH`.
+
 **Two resistors, same package, ten of each in the kit — do not swap them.** `R3` = **150 Ω** (the
 LED feed) and `R4` = **360 Ω** (the triac gate). 360 Ω in `R3` passes 5.05 mA: 1.01× the MOC3063's
 5 mA max trigger, i.e. no margin at all, and it would not trigger cold. 150 Ω in `R4` would

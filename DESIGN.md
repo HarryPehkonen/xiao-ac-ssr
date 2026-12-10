@@ -163,10 +163,15 @@ with the LED's forward drop taken at its datasheet maximum rather than typical.
 - `kicad-cli sch erc --severity-all --exit-code-violations` — 0 violations.
 - `tools/check_board.py` — `kicad-cli pcb drc`: **0 errors, 0 warnings**, with
   the 3 mm mains/logic barrier and the 1.5 mm mains width enforced as `kicad_dru`
-  rules rather than as good intentions. It then checks the two rules DRC has no
-  rule for: every footprint id names its library, and the four M3 mounting holes
+  rules rather than as good intentions. It then checks the rules DRC has no
+  rule for: every footprint id names its library, the four M3 mounting holes
   are 5 mm inset with a 3.2 mm non-plated drill, no net, and no copper within
-  3 mm of the centre.
+  3 mm of the centre, and **the mains terminals carry their own labels** —
+  every string on F.Silkscreen where the generator's table puts it, and each
+  `L`/`N` nearest the pad on the net it claims, so a swapped pair fails. The
+  swap is the one that matters: this switch is single-pole in L, so wiring the
+  blocks the other way round puts the triac in the neutral and leaves the load
+  live when the board is "off".
 - `tools/check_regen.py` — the committed board is the generated board: 18/18
   footprints and 143/143 copper items identical after a regeneration in a
   throwaway copy of `tools/`. The board file itself is not byte-reproducible

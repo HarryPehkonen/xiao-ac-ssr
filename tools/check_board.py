@@ -381,9 +381,71 @@ def xiao_socket(board):
     return bad
 
 
+def silk_labels(board):
+    """The mains terminals are labelled, and each pole letter is at its own pad.
+
+    DRC reads silkscreen as geometry only: it objects to silk over a pad and says
+    nothing about a board that letters the hot terminal N.  That swap is the
+    expensive one on a two-wire appliance -- the switch then breaks the neutral
+    and the load stays live when it reads "off" -- and no other check here can
+    see it, including check_regen.py, which compares placement and copper and
+    not text.  So two assertions:
+
+      - every string in gen_pcb.SILK is on F.Silkscreen where that table says,
+        so deleting or moving a label is a failure rather than a cosmetic edit;
+      - for each terminal, the *nearest* silk text to a pad is the letter for
+        that pad's net, so a swapped pair fails where an existence check passes.
+    """
+    bad = []
+    texts = [(_to_mm(t.GetPosition().x), _to_mm(t.GetPosition().y), t.GetText())
+             for t in board.GetDrawings()
+             if t.GetLayer() == pcbnew.F_SilkS and t.GetClass() == "PCB_TEXT"]
+    on_board = {s.strip().upper() for _, _, s in texts}
+
+    for text, x, y, _h, _left in gen_pcb.SILK:
+        if text.upper() not in on_board:
+            bad.append(f"silkscreen: '{text}' is missing from F.Silkscreen -- "
+                       f"the terminals have to say which is which")
+            continue
+        near = min(texts, key=lambda t: abs(t[0] - x) + abs(t[1] - y))
+        if abs(near[0] - x) > 0.02 or abs(near[1] - y) > 0.02:
+            bad.append(f"silkscreen: '{text}' is at ({near[0]:g}, {near[1]:g}) mm, "
+                       f"the table puts it at ({x:g}, {y:g}) mm")
+
+    LIMIT = 8.0                   # mm: a pole letter farther than this is no
+                                  # longer marking the pad
+    for ref, poles in gen_pcb.SILK_POLES.items():
+        fp = next((f for f in board.GetFootprints() if f.GetReference() == ref), None)
+        if fp is None:
+            bad.append(f"silkscreen: no {ref} on the board to letter")
+            continue
+        for letter, net in poles.items():
+            pad = next((p for p in fp.Pads()
+                        if p.GetNetname().lstrip("/") == net), None)
+            if pad is None:
+                bad.append(f"silkscreen: {ref} has no pad on net {net}")
+                continue
+            if not texts:
+                break
+            px, py = _to_mm(pad.GetPosition().x), _to_mm(pad.GetPosition().y)
+            d, s = min(((((x - px) ** 2 + (y - py) ** 2) ** 0.5), s)
+                       for x, y, s in texts)
+            if s.strip().upper() != letter:
+                bad.append(f"{ref}: nearest silkscreen text to its {net} pad is "
+                           f"'{s}' ({d:.1f} mm) -- expected '{letter}'.  Each "
+                           f"pole is lettered at its own pad; a swapped pair "
+                           f"puts the switch in the neutral")
+            elif d > LIMIT:
+                bad.append(f"{ref}: the '{letter}' for net {net} is {d:.1f} mm "
+                           f"from that pad -- no longer marking it")
+    if not bad:
+        print(f"  silkscreen: {len(texts)} labels, L/N at each terminal's own pad")
+    return bad
+
+
 def main():
     board = pcbnew.LoadBoard(BOARD)
-    problems = geometry(board) + xiao_socket(board)
+    problems = geometry(board) + xiao_socket(board) + silk_labels(board)
     rc = drc()
     if problems:
         print(f"{len(problems)} board problem(s) DRC cannot see:")

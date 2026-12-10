@@ -16,6 +16,12 @@ support *dimming* are replaced.
 Gerbers exported but not yet eyeballed in a gerber viewer and not yet checked by
 a fab's DFM rules.**
 
+The terminals are labelled on the silkscreen: `MAINS IN` over J3, `LOAD OUT`
+under J4, `L`/`N` at each terminal's own pad, and a legend noting that only the
+line conductor is switched. The labels are gate-enforced, including a check that
+each letter is nearest the pad on the net it claims — see "What the silkscreen
+says" in [`docs/PCB-NOTES.md`](docs/PCB-NOTES.md).
+
 ## Ordering — DigiKey CA (as ordered 2026-11, four boards)
 
 Part numbers as actually ordered and verified against this board's footprints. `qty` is what was
