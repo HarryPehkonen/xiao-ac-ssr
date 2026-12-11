@@ -1,0 +1,40 @@
+{
+  "notes": "Names live here, not in the firmware. Copy to fleet.json and edit. See firmware/espnow/README.md.",
+  "nodes": [
+    {
+      "id": 0,
+      "name": null,
+      "mac": "",
+      "host": "hermes",
+      "port": "/dev/ttyACM0",
+      "serial_tool": "~/hermes-workspace/electronic-components/../..//hermes-workspace/xiao-ac-ssr/tools/espnow_console.py"
+    }
+  ],
+  "remotes": [
+    { "id": 1, "name": null, "mac": "", "host": "laptop", "port": "/dev/ttyACM0" }
+  ]
+}
+EOF
+cat > fleet.local.json <<'JSON'
+{
+  "updated": "2026-12-09",
+  "note": "Live bench map. Not committed. A node is a commander with a load; name:null means ask, do not guess.",
+  "nodes": [
+    {
+      "id": 0,
+      "name": null,
+      "mac": "1C:DB:D4:EA:CD:1C",
+      "host": "hermes",
+      "port": "/dev/ttyACM0"
+    }
+  ],
+  "remotes": [
+    {
+      "id": 1,
+      "name": null,
+      "mac": "1C:DB:D4:ED:18:88",
+      "host": "laptop",
+      "port": "/dev/ttyACM0"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "notes": "Names live here, not in the firmware. Copy to fleet.local.json (gitignored) and fill in. See firmware/espnow/map.md.",
+  "console_tool": "~/.local/venvs/platformio/bin/python tools/espnow_console.py",
+  "nodes": [
+    {
+      "id": 0,
+      "name": null,
+      "mac": "",
+      "host": "local",
+      "port": "/dev/ttyACM0"
+    }
+  ],
+  "remotes": [
+    {
+      "id": 1,
+      "name": null,
+      "mac": "",
+      "host": "remote-host",
+      "port": "/dev/ttyACM0"
+    }
+  ]
+}

@@ -16,3 +16,7 @@ fp-info-cache
 
 # Provisioning secrets (see docs/ESPNOW-AUTH.md)
 firmware/*/include/secrets.h
+
+# The live bench map: names for loads and remotes
+fleet.local.json
+firmware/*/map.local.json

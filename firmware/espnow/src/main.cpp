@@ -70,6 +70,7 @@ struct Peer {
 };
 
 static Peer peers[ID_SLOTS];
+static bool enabled_ok[ID_SLOTS];   // default true: a new remote just works
 
 static Peer *peer_by_id(uint8_t id) {
   if (id > ID_MAX) return nullptr;
@@ -354,6 +355,11 @@ static void handle_frame(const uint8_t *mac, const uint8_t *data, int len) {
   }
 
 #if defined(ROLE_COMMANDER)
+  if (!enabled_ok[f.src] && f.type == MSG_COMMAND) {
+    Serial.printf("  RX ignored: id=%u is disabled (frame was fresh; counter advanced)\n",
+                  f.src);
+    return;
+  }
   switch (f.type) {
     case MSG_COMMAND:
       if (f.len == 1) {
@@ -409,6 +415,41 @@ static void print_self() {
                 (unsigned long)ctr, (unsigned long)ctr_top);
 }
 
+#if defined(ROLE_COMMANDER)
+static void print_list() {
+  Serial.println("  id  enabled  mac                last-seen  last-ctr  note");
+  bool any = false;
+  for (uint8_t id = 1; id <= ID_MAX; id++) {
+    Peer &p = peers[id];
+    if (!p.used) continue;
+    any = true;
+    char mac[20] = "-";
+    if (p.bound) {
+      snprintf(mac, sizeof mac, "%02X:%02X:%02X:%02X:%02X:%02X",
+               p.mac[0], p.mac[1], p.mac[2], p.mac[3], p.mac[4], p.mac[5]);
+    }
+    uint32_t age = p.last_ok_ms ? (millis() - p.last_ok_ms) / 1000 : 0;
+    Serial.printf("  %-3u %-8s %-18s %7lus  %-8lu  %s\n",
+                  id, enabled_ok[id] ? "yes" : "no", mac,
+                  (unsigned long)age, (unsigned long)p.last_accepted,
+                  p.last_ok_ms ? (id == owner ? "owner" : "") : "never heard");
+  }
+  if (!any) Serial.println("  (no remotes yet: none has sent a valid frame)");
+}
+
+static void forget(uint8_t id) {
+  Peer &p = peers[id];
+  if (p.bound) esp_now_del_peer(p.mac);
+  char k[8];
+  snprintf(k, sizeof k, "m%u", id); prefs.remove(k);
+  snprintf(k, sizeof k, "e%u", id); prefs.remove(k);
+  memset(&p, 0, sizeof p);
+  enabled_ok[id] = true;
+  Serial.printf("  forgot id=%u (it will reappear, as new, on its next heartbeat)\n", id);
+}
+
+#endif   // commander-only: it names `owner`
+
 static void print_peers() {
   bool any = false;
   for (uint8_t id = 0; id <= ID_MAX; id++) {
@@ -426,8 +467,14 @@ static void print_peers() {
 }
 
 static void print_help() {
+#if defined(ROLE_COMMANDER)
+  Serial.println("  commands: on | off | toggle | list | state | status | id | peers | "
+                 "enable <id> | disable <id> | forget <id> | resync <id> | test | "
+                 "again | older | corrupt | help");
+#else
   Serial.println("  commands: on | off | hb | state | id | peers | resync <id> | "
                  "test | again | older | corrupt | help");
+#endif
 }
 
 static void command_local(bool on) {
@@ -461,6 +508,62 @@ static void poll_console() {
     else if (!strcmp(line, "off")) { command_local(false); }
     else if (!strcmp(line, "id") || !strcmp(line, "mac")) { print_self(); }
     else if (!strcmp(line, "peers")) { print_peers(); }
+#if defined(ROLE_COMMANDER)
+    else if (!strcmp(line, "list")) { print_list(); }
+    else if (!strcmp(line, "status")) {
+      long left = -1;
+      if (load_on && owner != 0xFF && peers[owner].last_ok_ms) {
+        long elapsed = (long)(millis() - peers[owner].last_ok_ms);
+        left = (long)LEASE_MS - elapsed;
+        if (left < 0) left = 0;
+      }
+      Serial.printf("  load=%s owner=%s lease=%lds\n", load_on ? "ON" : "OFF",
+                    (owner == 0xFF) ? "none" : "remote", left / 1000);
+      uint8_t n = 0, en = 0;
+      for (uint8_t id = 1; id <= ID_MAX; id++) {
+        if (!peers[id].used) continue;
+        n++;
+        if (enabled_ok[id]) en++;
+      }
+      Serial.printf("  remotes known=%u enabled=%u\n", n, en);
+      print_list();
+    }
+    else if (!strncmp(line, "status ", 7)) {
+      int id = atoi(line + 7);
+      if (id < 1 || id > ID_MAX) { Serial.println("  status [id]"); }
+      else if (!peers[id].used) { Serial.printf("  id=%u: never heard\n", id); }
+      else {
+        Peer &p = peers[id];
+        Serial.printf("  id=%u enabled=%s bound=%d last-ctr=%lu age=%lus rejects=%u\n",
+                      id, enabled_ok[id] ? "yes" : "no", p.bound,
+                      (unsigned long)p.last_accepted,
+                      (unsigned long)(p.last_ok_ms ? (millis() - p.last_ok_ms) / 1000 : 0),
+                      p.rejects);
+      }
+    }
+    else if (!strcmp(line, "toggle")) { command_local(!load_on); }
+    else if (!strncmp(line, "enable ", 7)) {
+      int id = atoi(line + 7);
+      if (id >= 1 && id <= ID_MAX) {
+        char k[8]; snprintf(k, sizeof k, "e%u", id);
+        prefs.putUChar(k, 1); enabled_ok[id] = true;
+        Serial.printf("  id=%u enabled\n", id);
+      } else Serial.println("  enable <id>");
+    }
+    else if (!strncmp(line, "disable ", 8)) {
+      int id = atoi(line + 8);
+      if (id >= 1 && id <= ID_MAX) {
+        char k[8]; snprintf(k, sizeof k, "e%u", id);
+        prefs.putUChar(k, 0); enabled_ok[id] = false;
+        Serial.printf("  id=%u disabled (its commands are ignored; it still shows in list)\n", id);
+      } else Serial.println("  disable <id>");
+    }
+    else if (!strncmp(line, "forget ", 7)) {
+      int id = atoi(line + 7);
+      if (id >= 1 && id <= ID_MAX) forget((uint8_t)id);
+      else Serial.println("  forget <id>");
+    }
+#endif
     else if (!strcmp(line, "test")) {
       uint8_t tag[TAG_LEN];
       kat_vector(tag);
@@ -508,6 +611,15 @@ static void poll_console() {
       Serial.println("  hb is a remote command");
 #endif
     }
+    else if (!strcmp(line, "status")) {
+#if defined(ROLE_COMMANDER)
+      Serial.println("  status is the commander's view; see 'list'");
+#else
+      Serial.printf("  commander state: %s\n",
+                    have_state ? (commander_state ? "ON" : "OFF") : "unknown");
+      print_self();
+#endif
+    }
     else if (!strcmp(line, "state")) {
 #if defined(ROLE_COMMANDER)
       Serial.printf("  STATE %s owner=%u\n", load_on ? "ON" : "OFF", owner);
@@ -551,6 +663,11 @@ void setup() {
 
   // Peers learned at run time are remembered in NVS, so a commander reboot does
   // not go deaf-and-dumb until the next heartbeat from each remote.
+  for (uint8_t id = 0; id <= ID_MAX; id++) {
+    char ek[8];
+    snprintf(ek, sizeof ek, "e%u", id);
+    enabled_ok[id] = prefs.isKey(ek) ? (prefs.getUChar(ek, 1) != 0) : true;
+  }
   for (uint8_t id = 1; id <= ID_MAX; id++) {
     char k[8];
     snprintf(k, sizeof k, "m%u", id);

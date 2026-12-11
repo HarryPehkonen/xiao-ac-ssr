@@ -49,6 +49,12 @@ Pinned to `platform = espressif32@8.0.0` / Arduino-ESP32 3.3.12, the same as
 | `id` | both | role, id, MAC, channel, counter block |
 | `peers` | both | per-peer MAC, last accepted counter, rejects, nonce |
 | `resync <id>` | commander | send a `RESYNC_REQ` to that peer |
+| `list` | commander | the fleet table: id, enabled, MAC, last seen, last counter |
+| `status` | commander | the load, its owner, the lease left, then `list` |
+| `status <id>` | commander | one remote's detail |
+| `toggle` | commander | flip the load (console only — never a wire message) |
+| `enable <id>` / `disable <id>` | commander | revoke a remote's commands without reflashing |
+| `forget <id>` | commander | drop the row; it reappears on its next heartbeat |
 | `test` | both | print the known-answer tag (`tools/espnow_check.py --kat`) |
 | `again` | both | re-send the last frame unchanged — a duplicate |
 | `older` | both | re-send the previous frame — now stale, must be rejected |
@@ -86,6 +92,16 @@ laptop (`1C:DB:D4:ED:18:88`), both on channel 6.
   `restored peer id=1 mac=1C:DB:D4:ED:18:88`, so it can speak before the remote
   next calls.
 
+### Fleet management, verified the same way
+
+- `list` shows the one remote: id 1, enabled, MAC, last seen, last counter.
+- `disable 1`, then a fresh `on` from the remote: the load stays OFF, `owner=none`,
+  and the counter still advances — the frame was authentic and fresh, it was
+  simply not acted on.
+- `enable 1`, then `on`: `load=ON owner=remote lease=896s`.
+- `forget 1` → `list` empty; the remote's next heartbeat recreates the row,
+  enabled by default, with the MAC learned again.
+
 ## Three defects the bench found, all fixed here
 
 1. **A reply sent from inside the receive callback never acks.** `esp_now_send`
@@ -105,6 +121,17 @@ And one near-miss worth recording: the nonce was built by shifting one 32-bit
 value by `8 * i` for `i` up to 7 — undefined behaviour, and on this hardware it
 produced a nonce whose two halves were identical (`627e4a3f627e4a3f`), halving
 its entropy. It is now two draws of four bytes.
+
+## Naming: the device has none, on purpose
+
+A remote stores an id and two derived keys. It stores no name, so there is
+nothing to rename on it, and no `RENAME` command exists. A label would only ever
+be a row about the device, and the commander's `list` already prints the MAC and
+the id.
+
+Human names — "the espresso machine", "the fan" — live outside the firmware
+entirely (see `map.md` in this directory). That keeps the device untouched when
+a load is re-purposed: you change the map, not the hardware.
 
 ## Deliberately not here
 

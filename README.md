@@ -33,7 +33,12 @@ is in [`firmware/espnow/README.md`](firmware/espnow/README.md).
 
 Both boards are flashed and the link is verified end to end: commands, a replayed
 frame rejected as stale, a modified frame rejected on its tag, a nonce-based
-resync, and counters that cannot rewind across a reboot.
+resync, counters that cannot rewind across a reboot, and a fleet table with
+`enable` / `disable` / `forget` that was exercised on the bench.
+
+Names are deliberately **not** in the firmware: a device carries an id and its
+keys, so re-purposing a switch is an edit to [`fleet.local.json`](fleet.example.json)
+rather than a reflash. See [`firmware/espnow/map.md`](firmware/espnow/map.md).
 
 ## Ordering — DigiKey CA (as ordered 2026-11, four boards)
 
