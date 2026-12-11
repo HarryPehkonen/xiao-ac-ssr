@@ -37,6 +37,37 @@ pio run -e remote    -t upload      # a remote
 Pinned to `platform = espressif32@8.0.0` / Arduino-ESP32 3.3.12, the same as
 `bringupB`, so one toolchain builds both.
 
+## Talking to it
+
+Interactive, on the machine the board is plugged into:
+
+```bash
+~/.local/venvs/platformio/bin/python -m serial.tools.miniterm /dev/ttyACM0 115200
+# quit: Ctrl+]
+```
+
+or from inside this project (it picks up the port and baud from the ini):
+
+```bash
+cd firmware/espnow && ~/.local/venvs/platformio/bin/pio device monitor
+# quit: Ctrl+C
+```
+
+Scripted — a test, a cron job, or an agent — with `tools/espnow_console.py`:
+
+```bash
+~/.local/venvs/platformio/bin/python tools/espnow_console.py --cmd "status" --read 2
+~/.local/venvs/platformio/bin/python tools/espnow_console.py --host laptop --cmd "on"
+```
+
+Four things that look like faults and are not:
+
+- **115200 8N1, one reader at a time.** A second opener gets silence rather than an
+  error, so close the first one.
+- **No banner on connect.** It printed one at boot; type `help`.
+- **Silence is normal.** It prints on events (a frame, a state change), not on a tick.
+- **`pio device monitor` refuses piped input.** That is why the script exists.
+
 ## Console
 
 115200 on the USB port; one command per line.
