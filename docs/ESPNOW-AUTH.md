@@ -169,21 +169,46 @@ on the serial console (v1 has no other UI).
 Fail-safe at boot: `GATE_DRV` is driven LOW before anything else runs, as
 `firmware/bringupB` already does.
 
-## Arbitration — OPEN
+## Arbitration
 
-Several remotes, one load, and no decision yet on what happens when two of them
-disagree. Proposed: **last valid fresh command wins**, with the commander
-reporting `STATE` to every known remote after any change, so a remote sees the
-load's real state rather than assuming its own command stuck. The alternative is
-to refuse to change state while two remotes disagree, which needs a definition of
-"disagree" and more state. v1 does not require the answer, but the lease does:
-"the remote that last commanded" is only meaningful once arbitration is fixed.
+Several remotes, one load. **Last valid fresh command wins** — decided, with the
+intent to change it if it feels wrong in use. The commander reports `STATE` to
+every known peer after any change, so a remote sees the load's actual state rather
+than assuming its own command stuck.
+
+Consequence worth knowing: the lease is defined against "the remote that last
+commanded", so an ON from remote B followed by silence from B takes the load down
+even if remote A is still heartbeating. That is the intended reading of
+"last writer wins", but it is the first thing to reconsider if it surprises you.
 
 ## Non-goals for v1
 
 Encryption, confidentiality, OTA (ESP-NOW carries no IP), repeaters, buttons,
 multiple SSR channels, and persistence of the *load* state across a commander
 reboot (it comes up OFF).
+
+## Implementation notes (from the bench)
+
+The firmware is in `firmware/espnow/`; four rules came out of building it, and
+each one cost a bench run to find.
+
+- **Never send from inside the receive callback.** `esp_now_send` is asynchronous
+  and its send callback is delivered by the same task that runs the receive
+  callback, so waiting for delivery there always times out. The frame still goes
+  out — so the symptom is not "nothing sent", it is three copies of every reply
+  and `FAILED after 3 attempts` in the log. Replies are queued and sent from
+  `loop()`.
+- **A duplicate is not a replay.** A retry of the frame just accepted has
+  `counter == last_accepted`; it is dropped silently and must not increment the
+  reject counter, or a healthy link resyncs itself every time an ack is slow.
+  Only `counter < last_accepted` is stale, and only that feeds the resync trigger.
+- **Addressing is persisted, identity is not.** A learned MAC goes in NVS so a
+  commander reboot can still speak; it is stored under `m<id>` and written only
+  when it changes. The key is derived, never stored.
+- **A known-answer vector is not optional.** The first bench comparison "failed"
+  because `hexdump` truncated the tag to 15 bytes on a 33-byte buffer — a
+  printing bug that looked exactly like a crypto mismatch. Without the KAT, the
+  next tempting move is to change the crypto.
 
 ## Test plan — before any hardware
 

@@ -13,3 +13,6 @@ __pycache__/
 fp-info-cache
 *-backups/
 .history/
+
+# Provisioning secrets (see docs/ESPNOW-AUTH.md)
+firmware/*/include/secrets.h

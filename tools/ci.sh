@@ -51,6 +51,12 @@ echo "== committed board matches the generator"
     exit 1
 }
 
+echo "== host checker: builds, verifies, and rejects a corrupted frame"
+# No secrets needed: --selftest uses a fixed key and proves the verifier is not a
+# rubber stamp.  Frames captured from the device are checked with --watch, which
+# needs the gitignored provisioning header and so is not part of the gate.
+python3 tools/espnow_check.py --selftest
+
 echo "== the gate's own tests (every rule, seen to fail)"
 # Seen to fail, not just seen to pass: tools/tests/test_board_gate.py breaks
 # every rule check_board.py asserts -- including the XIAO socket's mating

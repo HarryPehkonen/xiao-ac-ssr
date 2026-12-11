@@ -22,6 +22,19 @@ line conductor is switched. The labels are gate-enforced, including a check that
 each letter is nearest the pad on the net it claims — see "What the silkscreen
 says" in [`docs/PCB-NOTES.md`](docs/PCB-NOTES.md).
 
+## Firmware — the ESP-NOW link
+
+`firmware/espnow/` holds two roles from one source tree: `commander` (the XIAO on
+this board, owns the load and the master key) and `remote` (a XIAO that issues
+on/off). Frames are authenticated with HMAC-SHA-256 and a strict counter, and
+deliberately **not encrypted** — the design, its threat model and what it does not
+stop are in [`docs/ESPNOW-AUTH.md`](docs/ESPNOW-AUTH.md), and the bench evidence
+is in [`firmware/espnow/README.md`](firmware/espnow/README.md).
+
+Both boards are flashed and the link is verified end to end: commands, a replayed
+frame rejected as stale, a modified frame rejected on its tag, a nonce-based
+resync, and counters that cannot rewind across a reboot.
+
 ## Ordering — DigiKey CA (as ordered 2026-11, four boards)
 
 Part numbers as actually ordered and verified against this board's footprints. `qty` is what was
